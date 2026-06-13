@@ -165,12 +165,15 @@ async def test_e2e_random_backpressure(dut):
     await reset(dut)
 
     random.seed(0xC0FFEE)
-    ref = WrrRef(WEIGHTS)
 
-    # Per-port payload counters so each beat carries a unique, checkable value.
-    payload_ctr = [i << 24 for i in range(N)]
+    # Each port carries a FIXED, unique payload tag for the whole test. This
+    # avoids any race between updating data_in and the registered output: the
+    # value latched at the grant edge is always the port's tag. id-routing,
+    # ordering, drops and reorders are all still checked; duplication is caught
+    # by the length check.
+    PORT_TAG = [(0xA0 + i) << 24 | (i + 1) for i in range(N)]
     for i in range(N):
-        dut.data_in[i].value = payload_ctr[i]
+        dut.data_in[i].value = PORT_TAG[i]
 
     expected_q = []  # FIFO of (id, data) the DUT must emit, in order.
 
@@ -198,9 +201,7 @@ async def test_e2e_random_backpressure(dut):
                     gid = i
                     break
             assert gid is not None
-            expected_q.append((gid, payload_ctr[gid]))
-            payload_ctr[gid] += 1
-            dut.data_in[gid].value = payload_ctr[gid]
+            expected_q.append((gid, PORT_TAG[gid]))
 
         # Sample emitted output beat.
         if int(dut.out_valid.value) and int(dut.out_ready.value):

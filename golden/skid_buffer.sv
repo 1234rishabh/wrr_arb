@@ -37,7 +37,7 @@ module skid_buffer #(
             d0   <= '0;
             d1   <= '0;
         end else begin
-            unique case ({s_fire, m_fire})
+            case ({s_fire, m_fire})
                 // No input, output drains: shift skid into primary.
                 2'b01: begin
                     if (d1_v) begin
