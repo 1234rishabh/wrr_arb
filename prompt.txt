@@ -1,0 +1,49 @@
+Implement a weighted round-robin (WRR) arbiter feeding a registered,
+back-pressured output stage. Three SystemVerilog files under sources/ must be
+completed: wrr_arbiter.sv, skid_buffer.sv, and wrr_top.sv. Module names, port
+names, parameter names, and port directions are fixed by the provided stubs and
+must not change.
+
+GENERAL
+- Synchronous design, single clock `clk`, active-low asynchronous reset `rst_n`.
+- All parameters (N, W, WMAX) must remain parameterizable; do not hard-code N=4.
+- IDs are $clog2(N) bits; payloads are W bits; weights are $clog2(WMAX+1) bits.
+
+ARBITER (wrr_arbiter.sv)
+- Each of the N requesters has a configured weight (>= 1), provided on `weight`.
+  Treat a configured weight of 0 as 1.
+- At most one requester is granted per cycle. `gnt` is one-hot (all zero if no
+  grant). `gnt_valid` is high exactly when a grant is being issued this cycle.
+- A grant may only be issued when `gnt_ready` is asserted. When `gnt_ready` is
+  low, no grant is issued this cycle and no weight credit is consumed.
+- Weighting semantics: within a service round, each requester may be granted up
+  to `weight[i]` times. A requester that has used up its allowance for the
+  current round is not eligible again until the round restarts.
+- A new round begins only when there is at least one active request but no
+  active requester still has remaining allowance for the current round. When a
+  round restarts, every requester's allowance is restored, and a grant may be
+  issued in that same cycle (no idle bubble solely due to a round restart).
+- Among eligible requesters, the lower index has priority.
+- Allowance is consumed only by a grant that is actually issued (i.e. one that
+  is accepted because `gnt_ready` was high).
+
+OUTPUT STAGE (skid_buffer.sv)
+- A standard two-entry skid buffer with valid/ready handshakes on both sides.
+- `s_ready` must be asserted whenever the buffer can accept a beat this cycle.
+- It must accept an incoming beat on the same cycle its downstream `m_ready`
+  deasserts, without dropping or duplicating any beat, and without combinational
+  paths from `m_ready` to `s_ready`.
+- No beat may be lost or duplicated under any sequence of valid/ready.
+
+TOP (wrr_top.sv)
+- Instantiate the arbiter and the skid buffer and connect them.
+- When a requester is granted and the grant is accepted, that requester's
+  payload `data_in[i]` and its index `i` are pushed into the output stage.
+- The downstream interface exposes one beat at a time as
+  {out_id, out_data} with out_valid/out_ready.
+- The output is REGISTERED: a granted-and-accepted beat appears on the output
+  interface exactly one cycle later, and is held stable until out_ready.
+- The arbiter must be back-pressured by the output stage: when the output stage
+  cannot accept a beat, no grant is issued and no allowance is consumed.
+- Beats must be emitted in the exact order they were granted, each carrying the
+  correct id and the payload that was present at grant time.

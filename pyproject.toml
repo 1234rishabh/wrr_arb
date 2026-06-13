@@ -1,0 +1,9 @@
+[project]
+name = "wrr-arb"
+version = "0.1.0"
+description = "WRR arbiter + skid buffer RTL task"
+requires-python = ">=3.10"
+dependencies = [
+    "cocotb>=1.9.0",
+    "pytest>=8.0.0",
+]
